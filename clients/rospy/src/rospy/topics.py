@@ -210,18 +210,26 @@ class Poller(object):
             self.error_iter = self.error_poll_iter
         else:
             #TODO: non-Noop impl for Windows
-            self.poller = self.noop
-            self.add_fd = self.noop
-            self.remove_fd = self.noop
-            self.error_iter = self.noop_iter
+            self.poller = Poller.noop
+            self.add_fd = Poller.noop
+            self.remove_fd = Poller.noop
+            self.error_iter = Poller.noop_iter
 
-    def noop(self, *args):
+    @staticmethod
+    def noop(*args):
         pass
 
-    def noop_iter(self):
-        empty_generator = (x for x in list())
-        for x in empty_generator:
-            yield x
+    @staticmethod
+    def noop_iter():
+        return iter(())
+
+    def close(self):
+        if hasattr(self.poller, 'close'):
+            self.poller.close()
+        self.poller = Poller.noop
+        self.add_fd = Poller.noop
+        self.remove_fd = Poller.noop
+        self.error_iter = Poller.noop_iter
 
     def add_poll(self, fd):
         self.poller.register(fd)
@@ -311,6 +319,7 @@ class _TopicImpl(object):
                 except:
                     pass
             del self.connections[:]
+        self.connection_poll.close()
         self.c_lock = self.connections = self.handler = self.data_class = self.type = None
 
     def close(self):
@@ -328,6 +337,7 @@ class _TopicImpl(object):
                         # seems more logger.error internal than external logerr
                         _logger.error(traceback.format_exc())
                 del self.connections[:]
+                self.connection_poll.close()
             self.handler = None
             
     def get_num_connections(self):
