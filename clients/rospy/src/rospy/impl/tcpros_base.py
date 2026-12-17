@@ -811,7 +811,11 @@ class TCPROSTransport(Transport):
                         self.msg_queue_lock.release()
                         msgs_callback([msg], self)
                         self.msg_queue_lock.acquire()
-                    self.msg_queue_condition.wait()
+                    # When unregister() closes the transport while callback_loop
+                    # is still running a callback, we get a race that leaves
+                    # the callback loop blocked forever
+                    if not self.done and not is_shutdown():
+                        self.msg_queue_condition.wait()
             except:
                 # in many cases this will be a normal hangup, but log internally
                 try:
